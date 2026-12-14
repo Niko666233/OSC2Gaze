@@ -57,6 +57,11 @@ class App:
 
     def _rebuild(self) -> None:
         """切语言用：整棵界面重建，文本会按新语言重新生成。"""
+        # 先把当前界面上的值收进 cfg，重建后 _load_vars 再把它们读回来（不丢未保存的改动）
+        try:
+            self.cfg = Config(self.collect(), self.cfg.path)
+        except Exception:
+            pass
         self._save_lang()
         for child in self.root.winfo_children():
             child.destroy()

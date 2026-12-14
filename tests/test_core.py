@@ -401,6 +401,8 @@ def test_end_to_end() -> None:
           f"{snap['left_pitch']:.2f}")
     check("blob 链路：统计到 blob", bridge.stats.get("blobs", 0) >= 1,
           str(bridge.stats.get("blobs")))
+    check("blob 链路：状态栏判为有效（age 已刷新）",
+          snap["have_center"] and snap["age_ms"] < 800, f"age={snap['age_ms']:.0f}ms")
 
     # 未知地址要能被看见（外设格式不对时靠这个发现）
     probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
