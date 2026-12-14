@@ -1,0 +1,9 @@
+{
+	"alwaysActivate": true,
+	"name" : "OSC2Gaze",
+
+	"hmd_presence" :
+	[
+		"*.*"
+	]
+}

@@ -1,0 +1,5 @@
+; OSC2Gaze OpenXR API layer - loader entry point.
+; The loader looks up the plain C name xrNegotiateLoaderApiLayerInterface.
+LIBRARY OSC2GazeLayer
+EXPORTS
+    xrNegotiateLoaderApiLayerInterface

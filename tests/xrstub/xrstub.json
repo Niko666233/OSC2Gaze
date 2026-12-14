@@ -1,0 +1,7 @@
+{
+    "file_format_version": "1.0.0",
+    "runtime": {
+        "library_path": ".\\xrstub.dll",
+        "name": "OSC2Gaze Stub Runtime (联调专用)"
+    }
+}

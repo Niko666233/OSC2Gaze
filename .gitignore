@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+bridge/config.json
+bridge/selftest.txt
+bridge/gui_error.txt
+bridge/param.txt
+
+# 构建产物
+openxr_layer/bin/
+steamvr_driver/bin/
+tests/xrstub/*.exe
+tests/xrstub/*.dll
+tests/xrstub/*.log
+**/*.obj
+**/*.pdb
+**/*.ilk
+**/*.exp
+**/*.lib
+
+# 截图 / 临时
+tests/gui_*.png
+tests/*.png
+*.log
