@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import queue
+import subprocess
 import tkinter as tk
 import traceback
 from tkinter import messagebox, ttk
@@ -19,7 +20,7 @@ from .bridge import Bridge
 from .config import Config
 from .i18n import fmt, tr
 from .simulator import GazeSimulator, MODES
-from .status import (openxr_layer_registered, steamvr_driver_registered,
+from .status import (openxr_layer_status, steamvr_driver_registered,
                      steamvr_paths)
 
 __all__ = ["App", "run"]
@@ -288,6 +289,7 @@ class App:
         btns.grid(row=0, column=1, rowspan=2, sticky="e")
         ttk.Button(btns, text="OpenXR 层目录", command=lambda: self._open_dir("openxr_layer")).pack(side="left", padx=3)
         ttk.Button(btns, text="SteamVR 驱动目录", command=lambda: self._open_dir("steamvr_driver")).pack(side="left", padx=3)
+        ttk.Button(btns, text="注册 API 层（置顶）", command=self._register_layer).pack(side="left", padx=3)
 
         frm.rowconfigure(3, weight=1)
 
@@ -573,6 +575,19 @@ class App:
         self.root.clipboard_append("Local\\OSC2GazeShm_v1")
         self.log(fmt("copy_ok"))
 
+    def _register_layer(self) -> None:
+        """跑 openxr_layer/register_layer.bat：写 HKLM 并把本层放到层链最上面（会弹 UAC）。"""
+        bat = os.path.join(ROOT_DIR, "openxr_layer", "register_layer.bat")
+        if not os.path.isfile(bat):
+            self.log(fmt("dir_missing", path=bat))
+            return
+        try:
+            env = dict(os.environ, OSC2GAZE_NOPAUSE="1")
+            subprocess.Popen(["cmd", "/c", bat], cwd=os.path.dirname(bat), env=env)
+            self.log(fmt("layer_reg_hint"))
+        except OSError as exc:
+            self.log(fmt("open_dir_fail", exc=exc))
+
     def _open_dir(self, sub: str) -> None:
         path = os.path.join(ROOT_DIR, sub) if sub != "." else BASE_DIR
         path = os.path.abspath(path)
@@ -645,10 +660,19 @@ class App:
                 fmt("heartbeat", xr=f"OpenXR {xr}（{r['xr_frames']} 帧） / "
                                     f"SteamVR {drv}（{r['drv_frames']} 帧）"))
 
-            layers = openxr_layer_registered()
-            self.lbl_xr_state.configure(
-                text=fmt("layer_ok", extra=layers[0]) if layers else fmt("layer_missing"),
-                style="Ok.TLabel" if layers else "Bad.TLabel")
+            st = openxr_layer_status()
+            if st["ours_hklm"] is not None:
+                if st["topmost"]:
+                    self.lbl_xr_state.configure(
+                        text=fmt("layer_ok_top", total=st["hklm_count"]), style="Ok.TLabel")
+                else:
+                    self.lbl_xr_state.configure(
+                        text=fmt("layer_ok_notop", pos=st["ours_hklm"] + 1,
+                                 total=st["hklm_count"]), style="Hint.TLabel")
+            elif st["ours_hkcu"] is not None:
+                self.lbl_xr_state.configure(text=fmt("layer_hkcu_only"), style="Bad.TLabel")
+            else:
+                self.lbl_xr_state.configure(text=fmt("layer_missing"), style="Bad.TLabel")
             drivers = steamvr_driver_registered()
             self.lbl_drv_state.configure(
                 text=fmt("driver_ok", extra=drivers[0]) if drivers else fmt("driver_missing"),

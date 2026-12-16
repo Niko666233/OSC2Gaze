@@ -80,7 +80,7 @@ VRChatOSC2GazeData/
 
 两条输出互相独立，按你的应用选一条或都装：
 
-* **OpenXR 应用**：运行 `openxr_layer/register_layer.bat`（写 HKCU，不需要管理员），
+* **OpenXR 应用**：运行 `openxr_layer/register_layer.bat`（写 HKLM 并排到层链最上面，弹 UAC），
   之后启动 OpenXR 应用即可。SteamVR 里「设置 → 开发者 → API 层」能看到
   `OSC2Gaze Eye Tracking`。
 * **SteamVR / OpenVR 应用**：先完全关掉 SteamVR，再运行
@@ -214,33 +214,49 @@ Tracking Keys」时，Cymple 这类设备会改成只发这一条地址，里面
 | --- | --- |
 | 状态栏 `○ 无数据` | 外设 OSC 目标是不是指向本机 9003？用 `tools/osc_probe.py --port 9003` 旁听 |
 | VRChat 头像不动 | 转发是否开启？目标端口是否等于 VRChat 的 in_port |
-| OpenXR 应用没反应 | `openxr_layer/register_layer.bat` 跑过没有？SteamVR 设置里 API 层是否启用？看 `%LOCALAPPDATA%\OSC2Gaze\openxr_layer.log` |
+| OpenXR 应用没反应 | `openxr_layer/register_layer.bat` 跑过没有（界面状态应显示「已注册 HKLM · 第 1 位」）？SteamVR 设置里 API 层是否启用？看 `%LOCALAPPDATA%\OSC2Gaze\openxr_layer.log` |
 | OpenXR 层已加载但应用拿不到数据 | 日志里只有 `GIPA: handed out xrCreateActionSpace` 却没有后续的 `xrCreateActionSpace:` 调用 = 被**更上层**的 API 层截走了，见下一节 |
 | SteamVR 里没数据 | 看 `%LOCALAPPDATA%\OSC2Gaze\steamvr_driver.log` 与 `%LOCALAPPDATA%\openvr\vrserver.txt` 里搜 `OSC2Gaze` |
 | 两个眼追来源打架 | 只保留一个提供眼追的层/驱动（SteamVR 同一时间只该有一个） |
 
-## 其它 API 层会把我们的调用截走（重要）
+## 层顺序：为什么必须写 HKLM 且排在最上面（重要）
 
-Khronos loader 组装层链的规则是**先读 HKLM、再读 HKCU**，并且**列表靠前的层更靠近应用**。
-所以 HKLM 里注册的层（本机就有 StreamMirror ×2、VectorXR、Virtual Desktop 兼容层）永远排在
-我们的 HKCU 层**上面**：它们看到应用的调用在先，如果不转发，我们的层根本收不到。
+Windows 上 Khronos loader 的规则（实测 + loader 源码）：
 
-判断方法（`openxr_layer.log`）：
+1. 先枚举 `HKLM\Software\Khronos\OpenXR\1\ApiLayers\Implicit`，再枚举 `HKCU\...`；
+   但**进程以管理员身份运行时（高完整性）只读 HKLM**，HKCU 里的层对它等于不存在。
+2. 同一个键里的枚举顺序 = **注册表值的写入顺序**，不是字母序。先枚举到的层在层链最上面，
+   离应用最近（loader 倒序串起层链，第一个变成 topmost）。
+3. 排在下面的层调用 `xrGetSystemProperties` / `xrLocateSpace` /
+   `xrSuggestInteractionProfileBindings` 时，只有先经过本层，才能看到我们注入的
+   `supportsEyeGazeInteraction`、扩展和注视姿态。**所以需要眼追数据的其它 API 层
+   必须位于我们的下面。**
 
-* 出现 `GIPA: handed out xrCreateActionSpace` 但**没有**后续 `xrCreateActionSpace:` 行
-  → 指针给出去了、调用没回来 → 上层的层吃掉了它。
-* 连 `GIPA: handed out ...` 都没有 → 上层没把我们的 GIPA 传给应用。
+因此本层必须**写进 HKLM**并且**排在第一个**。`register_layer.bat`（或界面上的
+「注册 API 层（置顶）」按钮）做的就是这件事：保留已有 HKLM 层原顺序，只把自己的值删掉
+重加为第 0 个，并清掉 HKCU 里的同名条目（免得同一层被加载两次）。脚本会弹 UAC。
 
-临时验证/规避：
-
-```bat
-openxr_layer\tools\列出其它API层.bat                  rem 看都有谁、谁是启用状态
-openxr_layer\tools\停用其它API层(管理员).bat          rem 备份后把 HKLM 层全设成禁用
-openxr_layer\tools\恢复其它API层(管理员).bat          rem 从 tools\other_layers_backup.reg 还原
+```powershell
+powershell -ExecutionPolicy Bypass -File openxr_layer\layer_registry.ps1 -Action list
+powershell -ExecutionPolicy Bypass -File openxr_layer\layer_registry.ps1 -Action register
+powershell -ExecutionPolicy Bypass -File openxr_layer\layer_registry.ps1 -Action unregister
 ```
 
-停用后再跑一次，如果眼追立刻正常，就说明是层顺序问题；此时要么在需要眼追时保持这些层禁用，
-要么只留对我们无害的那几个。
+界面「安装 / 连接状态」会显示层的位置：`已注册 HKLM · 第 1 位（共 6 层）` 是理想状态；
+显示 `第 N 位` 说明有别的层排在前面（点「注册 API 层（置顶）」即可），
+显示 `只在 HKCU` 说明管理员运行的应用读不到本层。
+
+诊断（`openxr_layer.log`）：出现 `GIPA: handed out xrCreateActionSpace` 却没有后续
+`xrCreateActionSpace:` 行 = 指针给出去但调用没回来，被更上层的层截走了；连
+`GIPA: handed out ...` 都没有 = 上层没把我们的 GIPA 传给应用。
+
+临时规避（不推荐长期用）：
+
+```bat
+openxr_layer\tools\列出其它API层.bat                  rem 备份后看都有谁、是否启用
+openxr_layer\tools\停用其它API层(管理员).bat          rem 把 HKLM 层全设成禁用
+openxr_layer\tools\恢复其它API层(管理员).bat          rem 从 tools\other_layers_backup.reg 还原
+```
 
 ## 已知限制（诚实说明）
 

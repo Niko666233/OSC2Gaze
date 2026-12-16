@@ -95,6 +95,7 @@ EN_TEXT: Dict[str, str] = {
     "停止": "Stop",
     "保存配置": "Save config",
     "显示详情": "Details",
+    "注册 API 层（置顶）": "Register layer (top)",
     "语言": "Language",
 }
 
@@ -142,6 +143,24 @@ TEMPLATES: Dict[str, Dict[str, str]] = {
     "driver_missing": {
         ZH: "SteamVR 驱动：未注册（跑 steamvr_driver\\register_driver.bat）",
         EN: "SteamVR driver: not registered (run steamvr_driver\\register_driver.bat)",
+    },
+    "layer_ok_top": {
+        ZH: "OpenXR API 层：已注册 HKLM · 第 1 位（共 {total} 层）",
+        EN: "OpenXR API layer: installed in HKLM · position 1 of {total}",
+    },
+    "layer_ok_notop": {
+        ZH: "OpenXR API 层：已注册 HKLM · 第 {pos}/{total} 位（不在最上面，读眼追的层可能看不到）",
+        EN: "OpenXR API layer: installed in HKLM · position {pos} of {total} "
+            "(not topmost — gaze layers below may not see it)",
+    },
+    "layer_hkcu_only": {
+        ZH: "OpenXR API 层：只在 HKCU（管理员运行的应用读不到；点「注册 API 层（置顶）」）",
+        EN: "OpenXR API layer: HKCU only (elevated apps cannot see it; click "
+            "\"Register API layer (top)\"",
+    },
+    "layer_reg_hint": {
+        ZH: "已启动注册脚本（可能弹 UAC）；完成后重开 OpenXR 应用生效。",
+        EN: "Registration script started (a UAC prompt may appear); restart your OpenXR app afterwards.",
     },
     "heartbeat": {ZH: "读取端心跳：{xr}", EN: "Reader heartbeat: {xr}"},
     "heartbeat_none": {ZH: "读取端心跳：—", EN: "Reader heartbeat: —"},

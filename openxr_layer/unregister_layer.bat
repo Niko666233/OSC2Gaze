@@ -1,27 +1,14 @@
 @echo off
-rem ============================================================
-rem  OSC2Gaze OpenXR API 层注销脚本
-rem  即使键/值本来就不存在，也按成功处理（幂等）。
-rem ============================================================
 setlocal EnableExtensions
 chcp 936 >nul
-
-set "JSON=%~dp0openxr_layer.json"
-set "KEY=HKCU\Software\Khronos\OpenXR\1\ApiLayers\Implicit"
-
-reg query "%KEY%" /v "%JSON%" >nul 2>&1
+rem ============================================================
+rem  OSC2Gaze OpenXR API 层注销（HKLM 与 HKCU 都清，幂等）
+rem ============================================================
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0layer_registry.ps1" -Action unregister -Manifest "%~dp0openxr_layer.json"
 if errorlevel 1 (
-    echo [跳过] 未注册：%JSON%
-    exit /b 0
-)
-
-reg delete "%KEY%" /v "%JSON%" /f >nul 2>&1
-if errorlevel 1 (
-    echo [错误] 删除失败，可手动执行：
-    echo        reg delete "%KEY%" /v "%JSON%" /f
+    echo [失败] 注销未完成。可手动右键“以管理员身份运行”本脚本。
+    if not defined OSC2GAZE_NOPAUSE pause
     exit /b 1
 )
-
-echo [完成] 已注销 Implicit OpenXR API 层：
-echo        %JSON%
+if not defined OSC2GAZE_NOPAUSE pause
 exit /b 0

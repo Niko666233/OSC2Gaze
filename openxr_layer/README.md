@@ -30,11 +30,12 @@ bin\layertest.exe
 
 ## 注册 / 注销
 
-直接运行本目录下的脚本（写 HKCU，不需要管理员）：
+直接运行本目录下的脚本（写 HKLM 并把自己的排到层链最上面，会弹 UAC）：
 
 ```bat
-register_layer.bat      rem 注册（Implicit 层，值为 0 = 启用）
-unregister_layer.bat    rem 注销（幂等，没注册过也算成功）
+register_layer.bat      rem 注册：写 HKLM、把自己放第 0 位、清掉 HKCU 同名条目
+unregister_layer.bat    rem 注销 HKLM + HKCU（幂等）
+layer_registry.ps1      rem 实际逻辑；-Action list 可查看全部隐式层与顺序
 ```
 
 等价的手工命令（`值名` 必须是 JSON 的**绝对路径**，且必须注册到 **Implicit**）：
